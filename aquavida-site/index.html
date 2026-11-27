@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AquaVida Simulador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Inter:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE a class demo: one idea per screen, told as a guided story
+   IDEA the under-sink unit: water line, control box with its LCD, and the safety checklist from the poster
+   PICTURE the hydraulic route drawn large; water moves only when released; the failing part is ringed in red
+   COLOUR deep water blue header, pale aqua stage, one solid status colour (green / amber / red) carrying the verdict
+   TYPE Outfit display + Inter text; VT323 only on the LCD
+   LAYOUT steps strip, story + verdict, diagram, condition chips; everything else folded below */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#06182a);--ink:light-dark(#0b1f33,#e4f0fb);--mute:light-dark(#4b6077,#9db4cb);
+--line:light-dark(#d3e2f0,#1d3a57);--panel:light-dark(#f4f9ff,#0a2139);--aqua:light-dark(#e4f3ff,#0a2540);
+--blue:light-dark(#0b56c4,#5aaeff);--deep:light-dark(#0a3f91,#082a5c);
+--ok:#0f8f47;--warn:#b37400;--bad:#cc2a1f;--steel:light-dark(#9fb0c2,#58718b);--water:#2f8fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.band{padding:clamp(18px,2.6vw,32px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--blue)}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+:focus-visible{outline:3px solid #ffb020;outline-offset:2px}
+.scroll{overflow-x:auto}
+
+.top{background:var(--deep);color:#fff;padding-block:14px}
+.hd{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center;justify-content:space-between}
+.brand{display:flex;gap:12px;align-items:center}
+.brand h1{font-size:34px;font-weight:800}
+.brand p{margin:0;color:#cfe3ff;font-size:15px}
+.tabs{display:flex;gap:4px;background:#ffffff18;padding:4px;border-radius:14px;flex-wrap:wrap}
+.tabs a{color:#dbeaff;text-decoration:none;padding:10px 16px;border-radius:10px;font-weight:600;font-size:15px}
+.tabs a[aria-current=page]{background:#fff;color:#0a3f91}
+.view{display:none}.view.on{display:block}
+
+.stage{background:var(--aqua)}
+.steps{display:flex;gap:8px;align-items:center}
+.steps .list{display:flex;gap:6px;overflow-x:auto;flex:1;padding:2px;scrollbar-width:thin}
+.st{flex:none;display:flex;gap:8px;align-items:center;white-space:nowrap;background:transparent;border-color:transparent;color:var(--mute);padding:8px 12px}
+.st i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--line);color:var(--ink);flex:none}
+.st[aria-current=step]{background:var(--bg);border-color:var(--blue);color:var(--ink)}
+.st[aria-current=step] i{background:var(--blue);color:#fff}
+.nav{flex:none;width:44px;padding:0;font-size:20px;line-height:1}
+.story{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;margin-top:16px;align-items:stretch}
+.narr h2{font-size:clamp(28px,3.4vw,40px)}
+.narr p{margin:8px 0 0;font-size:17px;max-width:62ch}
+.narr .look{color:var(--mute);font-size:15px;margin-top:6px}
+.verdict{border-radius:18px;padding:18px 22px;color:#fff;background:var(--c,var(--ok));display:flex;gap:16px;align-items:center;transition:background .3s}
+.verdict svg{flex:none;width:52px;height:52px}
+.verdict b{display:block;font:800 clamp(26px,3vw,34px)/1.05 Outfit,sans-serif;letter-spacing:-.01em}
+.verdict span{display:block;margin-top:6px;font-size:16px;opacity:.95}
+.diag{margin-top:10px}
+#hx{display:block;width:100%;min-width:880px;height:auto}
+#hx text{font-family:Inter,sans-serif;font-size:17px;fill:var(--ink);font-weight:600;paint-order:stroke;stroke:var(--aqua);stroke-width:5px}
+#hx .sm{font-size:15px;font-weight:500;fill:var(--mute)}
+#hx .lcdt{font-family:VT323,monospace;font-size:21px;fill:#18320a;stroke:none;font-weight:400;white-space:pre}
+.pipe{fill:none;stroke:var(--steel);stroke-width:22;stroke-linecap:round;stroke-linejoin:round}
+.water{fill:none;stroke:var(--water);stroke-width:11;stroke-linecap:round;stroke-linejoin:round;transition:stroke .4s,opacity .4s}
+.run{stroke-dasharray:18 10;animation:flow var(--spd,1s) linear infinite}
+@keyframes flow{to{stroke-dashoffset:-28}}
+.sig{fill:none;stroke:var(--mute);stroke-width:2;stroke-dasharray:6 6;opacity:.6}
+.hl{fill:none;stroke:var(--bad);stroke-width:4;opacity:0;transition:opacity .3s}
+.hl.on{opacity:1;animation:blink 1.1s ease-in-out infinite}
+.hl.amb{stroke:#e9a000}
+@keyframes blink{50%{opacity:.3}}
+.clk{cursor:pointer}
+.warm #uvGlow{animation:blink 1.2s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){.run,.hl.on,.warm #uvGlow{animation:none}}
+.hint{display:none;font-size:14px;color:var(--mute);margin:2px 0 0}
+.chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:12px}
+.chip{background:var(--bg);border:2px solid transparent;border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 8px;align-items:center}
+.chip .ic{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--steel)}
+.chip .ic svg{width:14px;height:14px}
+.chip small{font-size:14px;color:var(--mute);font-weight:600}
+.chip b{grid-column:1/-1;font:700 22px/1.1 Outfit,sans-serif;white-space:nowrap}
+.chip em{grid-column:1/-1;font-style:normal;font-size:13px;color:var(--mute)}
+.chip.ok .ic{background:var(--ok)}
+.chip.no{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--bg))}
+.chip.no .ic{background:var(--bad)}.chip.no b{color:var(--bad)}
+.chip.wa{border-color:#e9a000}.chip.wa .ic{background:#e9a000}
+.mini{height:6px;border-radius:3px;background:var(--line);overflow:hidden;grid-column:1/-1;margin-top:4px}
+.mini i{display:block;height:100%;background:var(--blue)}
+
+details.dr{border:1px solid var(--line);border-radius:16px;margin-bottom:14px;background:var(--bg)}
+details.dr>summary{cursor:pointer;list-style:none;padding:16px 20px;display:flex;justify-content:space-between;gap:12px;align-items:center;min-height:56px}
+details.dr>summary::-webkit-details-marker{display:none}
+details.dr>summary h3{font-size:20px}
+details.dr>summary span{color:var(--mute);font-size:15px}
+details.dr>summary::after{content:"+";font:600 24px Outfit,sans-serif;color:var(--blue)}
+details.dr[open]>summary::after{content:"−"}
+.drb{padding:0 20px 20px;display:grid;gap:22px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.drb h4{margin:0 0 6px;font:600 16px Inter,sans-serif;color:var(--mute)}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line);font-size:15px}
+.sw input{appearance:none;width:46px;height:26px;border-radius:13px;background:var(--steel);position:relative;cursor:pointer;flex:none;margin:0}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--blue)}.sw input:checked::after{left:23px}
+.sw.danger input:checked{background:var(--bad)}
+.rg{padding:8px 0;border-bottom:1px solid var(--line)}
+.rg label{display:flex;justify-content:space-between;font-size:15px}
+.rg output{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--blue);height:32px;margin:2px 0 0}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.seg button{flex:1 1 auto}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+.tech{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}
+.rd{width:100%;border-collapse:collapse;font-size:15px}
+.rd td{padding:7px 0;border-bottom:1px solid var(--line)}
+.rd td+td{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:13px Inter,sans-serif;fill:var(--mute)}
+.log{list-style:none;margin:14px 0 0;padding:0;max-height:220px;overflow:auto;font-size:14px}
+.log li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}
+.log time{font-variant-numeric:tabular-nums;color:var(--mute)}
+.log .f{color:var(--bad);font-weight:600}.log .a{color:var(--warn);font-weight:600}.log .l{color:var(--ok);font-weight:600}
+
+.lim{background:var(--panel);border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+.trow{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.trow h2{font-size:clamp(26px,3vw,34px)}
+.trow p{max-width:620px;margin:8px 0 0;color:var(--mute)}
+.score{display:flex;gap:16px;align-items:center}
+.big{font:800 clamp(48px,7vw,72px)/1 Outfit,sans-serif;letter-spacing:-.02em;color:var(--ok)}
+table.t{width:100%;border-collapse:collapse;font-size:15px}
+.t th{text-align:left;font-size:14px;color:var(--mute);font-weight:600;border-bottom:2px solid var(--ink);padding:8px 6px}
+.t td{border-bottom:1px solid var(--line);padding:10px 6px;vertical-align:middle}
+.t td small{display:block;color:var(--mute);font-size:13px}
+.tag{display:inline-block;padding:3px 10px;border-radius:999px;font-size:14px;font-weight:600;white-space:nowrap}
+.tag.g{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.tag.r{background:color-mix(in srgb,var(--bad) 13%,transparent);color:var(--bad)}
+.pass{color:var(--ok);font-weight:700}.fail{color:var(--bad);font-weight:700}
+
+.dg{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.card h2{font-size:22px;margin-bottom:10px}
+.fld{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.fld input{font:16px Inter,sans-serif;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%;text-align:right}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.kp div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.kp b{display:block;font:700 clamp(24px,2.6vw,32px)/1.1 Outfit,sans-serif;white-space:nowrap}
+.kp span{font-size:14px;color:var(--mute)}
+.stackbar{display:flex;height:36px;border-radius:10px;overflow:hidden;background:var(--line);margin:8px 0}
+.stackbar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.legend span{display:flex;gap:6px;align-items:center;white-space:nowrap}
+.legend i{width:12px;height:12px;border-radius:3px;display:block}
+.calc{font-size:15px;margin:0;padding-left:20px}.calc li{margin:4px 0}
+.two{display:grid;gap:18px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:18px}
+.inl{margin-top:12px}.inl summary{cursor:pointer;color:var(--blue);font-weight:600;min-height:32px}
+
+@media(max-width:1100px){.chips{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:900px){.drb{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.drb>div:last-child{grid-column:1/-1}.tech{grid-template-columns:minmax(0,1fr)}.dg,.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.story{grid-template-columns:minmax(0,1fr)}.chips{grid-template-columns:repeat(2,minmax(0,1fr))}.kp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.hint{display:block}.drb{grid-template-columns:minmax(0,1fr)}.brand p{display:none}table.t{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:600}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top">
+ <div class="wrap hd">
+  <div class="brand">
+   <svg width="34" height="44" viewBox="0 0 46 58" aria-hidden="true"><path d="M23 2C23 2 3 26 3 38a20 20 0 0 0 40 0C43 26 23 2 23 2Z" fill="#3aa0ff"/><path d="M12 38a11 11 0 0 0 8 10" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+   <div><h1>AquaVida</h1><p>Filtragem, UV-C e bloqueio automático sob a pia</p></div>
+  </div>
+  <nav class="tabs" aria-label="Seções">
+   <a href="#simulador" data-v="simulador">Simulador</a>
+   <a href="#testes" data-v="testes">Testes</a>
+   <a href="#dimensionamento" data-v="dimensionamento">Dimensionamento</a>
+  </nav>
+ </div>
+</header>
+
+<main>
+<section class="view" id="v-simulador">
+ <div class="band stage">
+  <div class="wrap">
+   <div class="steps">
+    <button class="nav" id="prev" aria-label="Cenário anterior">‹</button>
+    <div class="list" id="steps" role="list"></div>
+    <button class="nav pri" id="next" aria-label="Próximo cenário">›</button>
+   </div>
+
+   <div class="story">
+    <div class="narr" aria-live="polite">
+     <h2 id="sTitle">Operação normal</h2>
+     <p id="sText"></p>
+     <p class="look" id="sLook"></p>
+    </div>
+    <div class="verdict" id="verd" aria-live="polite">
+     <svg id="vIco" viewBox="0 0 52 52" aria-hidden="true"></svg>
+     <div><b id="vW">ÁGUA LIBERADA</b><span id="vS"></span></div>
+    </div>
+   </div>
+
+   <div class="diag scroll">
+   <svg id="hx" viewBox="0 36 1200 324" role="img" aria-label="Esquema hidráulico: rede, registro, filtro de sedimentos, filtro de carvão, sensores, reator UV-C, válvula solenoide e torneira">
+    <defs>
+     <linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3f7fb"/><stop offset=".55" stop-color="#b8c6d3"/><stop offset="1" stop-color="#7a8ea2"/></linearGradient>
+     <linearGradient id="gB" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4d27c"/><stop offset="1" stop-color="#a8741d"/></linearGradient>
+     <linearGradient id="gBowl" x1="0" x2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".5" stop-color="#cfe6fb" stop-opacity=".55"/><stop offset="1" stop-color="#ffffff" stop-opacity=".85"/></linearGradient>
+     <linearGradient id="gCap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b86f0"/><stop offset="1" stop-color="#174fb4"/></linearGradient>
+     <pattern id="pl" width="10" height="7" patternUnits="userSpaceOnUse"><rect width="10" height="7" fill="#fbfcfd"/><path d="M0 6.5H10" stroke="#cfd8e1"/></pattern>
+     <pattern id="cb" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="#2a3037"/><circle cx="2" cy="2" r="1.3" fill="#48525c"/><circle cx="5.5" cy="5" r="1" fill="#171b20"/></pattern>
+    </defs>
+    <text x="20" y="128">Rede</text>
+    <path class="pipe" d="M20 160H1040V86"/>
+    <path id="wUp" class="water" d="M20 160H940"/>
+    <path id="wDn" class="water" d="M940 160H1040V86"/>
+    <rect x="990" y="118" width="200" height="12" rx="3" fill="#b9b2a8"/>
+    <path d="M1075 130h100v58q0 14-14 14h-72q-14 0-14-14z" fill="#d7dee6" stroke="#9aa8b6"/>
+    <path d="M1040 120V82Q1040 50 1072 50Q1104 50 1110 82L1112 98" fill="none" stroke="#c3ced9" stroke-width="16" stroke-linecap="round"/>
+    <path id="wFau" class="water" d="M1040 120V82Q1040 50 1072 50Q1104 50 1110 82L1112 98"/>
+    <path id="stream" class="water" d="M1112 106V192" style="stroke-width:8"/>
+    <text x="1125" y="236" text-anchor="middle">Torneira</text><text x="1125" y="256" text-anchor="middle" class="sm">exclusiva</text>
+
+    <g id="reg" class="clk" role="button" aria-label="Abrir ou fechar o registro">
+     <rect x="88" y="144" width="44" height="32" rx="8" fill="url(#gS)" stroke="#6d8296"/>
+     <rect x="104" y="128" width="12" height="18" fill="#8a9bb0"/>
+     <rect id="regLever" x="80" y="118" width="60" height="12" rx="6" fill="#d8312a" style="transform-origin:110px 124px;transition:transform .3s"/>
+    </g>
+    <text x="110" y="210" text-anchor="middle">Registro</text>
+
+    <g>
+     <rect x="194" y="134" width="72" height="46" rx="8" fill="url(#gCap)"/><circle cx="250" cy="146" r="4" fill="#d8312a"/>
+     <rect x="190" y="176" width="80" height="12" rx="4" fill="#123f93"/>
+     <rect x="198" y="186" width="64" height="120" rx="14" fill="url(#gBowl)" stroke="#8fb3d6"/>
+     <rect class="bowlw" x="198" y="186" width="64" height="120" rx="14" opacity=".22"/>
+     <rect x="214" y="194" width="32" height="104" rx="6" fill="url(#pl)"/>
+     <rect x="203" y="192" width="5" height="100" rx="2.5" fill="#fff" opacity=".7"/>
+    </g>
+    <text x="230" y="330" text-anchor="middle">Sedimentos</text><text x="230" y="350" text-anchor="middle" class="sm">5 µm</text>
+    <g>
+     <rect x="324" y="134" width="72" height="46" rx="8" fill="url(#gCap)"/><circle cx="380" cy="146" r="4" fill="#d8312a"/>
+     <rect x="320" y="176" width="80" height="12" rx="4" fill="#123f93"/>
+     <rect x="328" y="186" width="64" height="120" rx="14" fill="url(#gBowl)" stroke="#8fb3d6"/>
+     <rect class="bowlw" x="328" y="186" width="64" height="120" rx="14" opacity=".22"/>
+     <rect x="344" y="194" width="32" height="104" rx="6" fill="url(#cb)"/>
+     <rect x="333" y="192" width="5" height="100" rx="2.5" fill="#fff" opacity=".7"/>
+    </g>
+    <text x="360" y="330" text-anchor="middle">Carvão</text><text x="360" y="350" text-anchor="middle" class="sm">ativado</text>
+    <rect id="hl-filt" class="hl amb" x="180" y="124" width="232" height="190" rx="16"/>
+
+    <path class="sig" d="M470 182V228M535 184V228M600 182V228M470 228H640V248M760 192V248M940 182V296H850"/>
+    <text x="535" y="92" text-anchor="middle">Sensores</text>
+    <rect x="458" y="124" width="24" height="26" rx="4" fill="#20262d"/><rect x="462" y="168" width="16" height="14" rx="3" fill="#20262d"/>
+    <circle cx="535" cy="160" r="22" fill="#20262d"/><circle cx="535" cy="160" r="15" fill="#33404e"/>
+    <g id="rotor"><path d="M535 147V173M522 160H548M526 151L544 169M544 151L526 169" stroke="#9fc3e8" stroke-width="3"/></g>
+    <rect x="596" y="104" width="8" height="50" rx="3" fill="#20262d"/><rect x="597" y="150" width="6" height="12" fill="#b7c3cf"/>
+    <text x="470" y="212" text-anchor="middle" class="sm">turbidez</text>
+    <text x="604" y="212" text-anchor="middle" class="sm">TDS</text>
+    <rect id="hl-turb" class="hl" x="446" y="114" width="48" height="78" rx="10"/>
+    <rect id="hl-flow" class="hl" x="505" y="130" width="60" height="60" rx="30"/>
+    <rect id="hl-sens" class="hl" x="440" y="98" width="180" height="100" rx="14"/>
+
+    <g id="uv">
+     <rect x="652" y="128" width="16" height="64" rx="4" fill="#7a8ea2"/>
+     <rect x="662" y="132" width="196" height="56" rx="12" fill="url(#gS)" stroke="#6d8296"/>
+     <rect x="852" y="128" width="16" height="64" rx="4" fill="#7a8ea2"/>
+     <rect x="690" y="145" width="140" height="30" rx="10" fill="#0d1a2a"/>
+     <rect id="uvGlow" x="693" y="148" width="134" height="24" rx="9" fill="#7b5cff"/>
+     <rect id="uvLamp" x="702" y="157" width="116" height="6" rx="3" fill="#efeaff"/>
+    </g>
+    <text x="760" y="104" text-anchor="middle">Reator UV-C</text>
+    <text x="760" y="218" text-anchor="middle" class="sm" id="uvTxt">pronto</text>
+    <rect id="hl-uv" class="hl" x="642" y="118" width="236" height="84" rx="16"/>
+
+    <g>
+     <rect x="900" y="148" width="14" height="26" rx="2" fill="#b98a2e"/>
+     <rect x="966" y="148" width="14" height="26" rx="2" fill="#b98a2e"/>
+     <rect x="912" y="144" width="56" height="34" rx="6" fill="url(#gB)"/>
+     <rect x="920" y="96" width="40" height="48" rx="4" fill="#1d232b"/>
+     <rect x="916" y="88" width="48" height="10" rx="3" fill="#2c343e"/>
+     <circle id="vDot" cx="940" cy="120" r="8" fill="#36d681"/>
+    </g>
+    <text x="940" y="70" text-anchor="middle">Válvula NF</text>
+    <text x="940" y="218" text-anchor="middle" class="sm" id="vTxt">aberta</text>
+
+    <rect x="560" y="248" width="290" height="100" rx="12" fill="#18202a"/>
+    <rect x="574" y="260" width="216" height="58" rx="4" fill="#9fd23f" id="lcdBg"/>
+    <text class="lcdt" id="lcd1" x="582" y="284"> </text>
+    <text class="lcdt" id="lcd2" x="582" y="308"> </text>
+    <circle cx="818" cy="268" r="7" id="m1" fill="#36d681"/><circle cx="818" cy="290" r="7" id="m2" fill="#4a4f2a"/><circle cx="818" cy="312" r="7" id="m3" fill="#4a2a2a"/>
+    <text x="574" y="339" style="fill:#c9d6e2;stroke:none;font-size:14px;font-weight:500">Arduino UNO · LCD 1602</text>
+    <rect id="hl-ctrl" class="hl" x="550" y="240" width="310" height="116" rx="16"/>
+   </svg>
+   </div>
+   <p class="hint">Arraste o esquema para o lado para ver a linha completa.</p>
+
+   <div class="chips" id="chips"></div>
+  </div>
+ </div>
+
+ <div class="band">
+  <div class="wrap">
+   <details class="dr" id="drMan">
+    <summary><div><h3>Controle manual</h3><span>Mude sensores, energia e vazão você mesmo</span></div></summary>
+    <div class="drb">
+     <div>
+      <h4>Condições</h4>
+      <label class="sw">Energia elétrica<input type="checkbox" id="iEn" checked></label>
+      <label class="sw">Registro aberto<input type="checkbox" id="iReg" checked></label>
+      <label class="sw">Torneira acionada<input type="checkbox" id="iDem" checked></label>
+      <label class="sw">Limitador de vazão (1,9 L/min)<input type="checkbox" id="iLim" checked></label>
+     </div>
+     <div>
+      <h4>Defeitos</h4>
+      <label class="sw danger">Lâmpada UV-C queimada<input type="checkbox" id="iUv"></label>
+      <label class="sw danger">Sensor desconectado<input type="checkbox" id="iSen"></label>
+      <label class="sw danger">Leitura inválida (NaN)<input type="checkbox" id="iNan"></label>
+      <h4 style="margin-top:14px">Tempo e manutenção</h4>
+      <div class="seg" role="group" aria-label="Velocidade do tempo">
+       <button data-s="1" aria-pressed="true">Real</button><button data-s="60">60×</button><button data-s="1200">1200×</button>
+      </div>
+      <div class="seg"><button id="bAdd">+ 300 L</button><button id="bSwap">Trocar cartuchos</button></div>
+     </div>
+     <div>
+      <h4>Leituras</h4>
+      <div class="rg"><label for="iQ">Vazão na linha <output id="oQ"></output></label><input type="range" id="iQ" min="0" max="4" step="0.1"></div>
+      <div class="rg"><label for="iT">Turbidez (índice 0–1) <output id="oT"></output></label><input type="range" id="iT" min="0" max="1" step="0.01"></div>
+      <div class="rg"><label for="iTds">TDS (informativo) <output id="oTds"></output></label><input type="range" id="iTds" min="0" max="1000" step="5"></div>
+     </div>
+    </div>
+   </details>
+
+   <details class="dr" id="drTech">
+    <summary><div><h3>Detalhes técnicos</h3><span>Leituras brutas, gráfico dos últimos 60 s e registro de eventos</span></div></summary>
+    <div class="drb tech">
+     <div>
+      <table class="rd"><tbody id="rd"></tbody></table>
+      <ul class="log" id="log"></ul>
+     </div>
+     <div class="fig"><svg id="chart" aria-label="Gráfico de vazão, turbidez e estado da válvula"></svg></div>
+    </div>
+   </details>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-testes">
+ <div class="band">
+  <div class="wrap">
+   <div class="trow">
+    <div><h2>Os 12 testes da simulação passam na mesma lógica do simulador</h2>
+    <p>Cada caso alimenta a função de controle com as entradas do relatório (seção 2.6) e compara a resposta com a esperada.</p></div>
+    <div class="score"><div class="big" id="tScore">0/12</div><button class="pri" id="tRun">Rodar de novo</button></div>
+   </div>
+   <div class="scroll">
+   <table class="t stack">
+    <thead><tr><th>#</th><th>Cenário</th><th>Esperado</th><th>Obtido</th><th>Resultado</th><th></th></tr></thead>
+    <tbody id="tBody"></tbody>
+   </table>
+   </div>
+   <p class="note">Vazão pelo YF-S201 (450 pulsos/L, Q = f/7,5) com limite de 2,0 L/min; turbidez como índice hipotético 0–1, limite 0,30 (não é NTU); alerta aos 1.800 L sem bloquear; TDS não é condição de liberação.</p>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-dimensionamento">
+ <div class="band">
+  <div class="wrap">
+   <div class="dg">
+    <div class="card">
+     <h2>Premissas</h2>
+     <div class="fld"><label for="dN">Moradores</label><input id="dN" type="number" min="1" step="1" value="4"></div>
+     <div class="fld"><label for="dC">Consumo (L/pessoa/dia)</label><input id="dC" type="number" min="0.5" step="0.5" value="5"></div>
+     <div class="fld"><label for="dQ">Vazão de projeto (L/min)</label><input id="dQ" type="number" min="0.2" step="0.1" value="2"></div>
+     <div class="fld"><label for="dP">Pressão de entrada (kPa)</label><input id="dP" type="number" min="0" step="5" value="100"></div>
+     <div class="fld"><label for="dX">Outras perdas (kPa)</label><input id="dX" type="number" min="0" step="5" value="30"></div>
+     <div class="fld"><label for="dI">Troca de cartuchos (L)</label><input id="dI" type="number" min="100" step="100" value="1800"></div>
+     <div class="fld"><label for="dT">Tarifa (R$/kWh)</label><input id="dT" type="number" min="0" step="0.01" value="0.8888"></div>
+     <div class="fld"><label for="dK">Câmbio (R$/US$)</label><input id="dK" type="number" min="0" step="0.05" value="5.50"></div>
+     <button id="dReset" style="margin-top:12px;width:100%">Voltar às premissas do relatório</button>
+    </div>
+    <div>
+     <div class="kp" id="kp"></div>
+     <div class="card">
+      <h2 id="pTitle">Orçamento de pressão</h2>
+      <div class="stackbar" id="pBar"></div>
+      <div class="legend" id="pLeg"></div>
+      <details class="inl"><summary>Memória de cálculo hidráulico</summary><ol class="calc" id="hCalc"></ol></details>
+     </div>
+     <div class="two">
+      <div class="card"><h2>Custos</h2><table class="rd"><tbody id="cTab"></tbody></table><p class="note">Catálogos internacionais (24/11/2026), sem frete, tributos e instalação.</p></div>
+      <div class="card"><h2>Elétrica e energia</h2><ol class="calc" id="eCalc"></ol></div>
+     </div>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+</main>
+
+<footer class="band lim">
+ <div class="wrap">Prova de conceito da disciplina Ciência, Tecnologia e Sociedade (UFMA, Grupo 5). Entradas idealizadas: “UV pronto”, demanda e diagnóstico são sinais virtuais. A simulação não comprova dose UV, tempo de fechamento da válvula nem potabilidade, que exigem análises laboratoriais (Portaria GM/MS nº 888/2021).</div>
+</footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const nf=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const brl=n=>'R$ '+nf(n,2);
+const LIM_T=0.30,LIM_Q=2.0,ALERTA=1800,WARM=8;
+const ICO={ok:'<svg viewBox="0 0 14 14"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',no:'<svg viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',na:'<svg viewBox="0 0 14 14"><path d="M3 7h8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',wa:'<svg viewBox="0 0 14 14"><path d="M7 3v5M7 10.5v.5" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>'};
+const BIG={ok:'<circle cx="26" cy="26" r="24" fill="#fff" opacity=".2"/><path d="M15 27l8 8 15-17" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>',
+ no:'<circle cx="26" cy="26" r="24" fill="#fff" opacity=".2"/><rect x="14" y="22" width="24" height="8" rx="3" fill="#fff"/>',
+ wa:'<circle cx="26" cy="26" r="24" fill="#fff" opacity=".2"/><path d="M26 14v14l8 5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>'};
+
+/* ---------- lógica de controle (a mesma dos 12 testes) ---------- */
+function controlar(e){
+ const r={valvula:false,estado:'falha',falhas:[],bloqueios:[],alertas:[],q:NaN};
+ const num=[e.turbidez,e.freqHz,e.volume].every(Number.isFinite);
+ r.q=Number.isFinite(e.freqHz)?e.freqHz/7.5:NaN; // Q = f/7,5 (L/min), 450 pulsos/L
+ if(!e.energia){r.estado='desligado';r.falhas.push('Sem energia');return r;}
+ const sOk=e.sensoresValidos&&num;
+ if(!e.sensoresValidos) r.falhas.push('Sensor inválido ou desconectado');
+ else if(!num) r.falhas.push('Leitura não numérica');
+ if(e.uv==='aquecendo') r.bloqueios.push('UV-C aquecendo');
+ if(e.uv==='falha') r.falhas.push('Falha na lâmpada UV-C');
+ if(sOk&&e.turbidez>LIM_T+1e-9) r.falhas.push('Turbidez acima do limite');
+ if(sOk&&r.q>LIM_Q+1e-9) r.falhas.push('Vazão acima do limite do reator');
+ else if(e.travaVazao) r.falhas.push('Vazão excedida (travado até fechar a torneira)');
+ if(!e.demanda) r.bloqueios.push('Torneira fechada');
+ if(num&&e.volume>=ALERTA) r.alertas.push('Trocar cartuchos');
+ r.valvula=!r.falhas.length&&!r.bloqueios.length;
+ r.estado=r.falhas.length?'falha':r.bloqueios.length?'aguardando':'liberado';
+ return r;
+}
+
+/* ---------- roteiro da apresentação ---------- */
+const NOM={energia:true,registro:true,demanda:true,limitador:true,falhaUV:false,sensorOff:false,nan:false,qDisp:1.8,turb:0.12,tds:85};
+const STEPS=[
+ {t:'Operação normal',s:'Normal',p:{vol:640},
+  x:'A água da rede passa pelos filtros de sedimentos e de carvão. Os sensores confirmam turbidez e vazão dentro do limite e o UV-C está pronto, então o Arduino abre a válvula.',
+  l:'Observe a água correndo até a torneira e todas as condições em verde.'},
+ {t:'Água turva',s:'Água turva',p:{turb:0.55},
+  x:'O sensor óptico mede turbidez 0,55, acima do limite de 0,30. Partículas em suspensão “escondem” microrganismos da luz UV, então o sistema não confia na desinfecção e fecha a válvula.',
+  l:'O sensor de turbidez fica marcado em vermelho e a água para antes da torneira.'},
+ {t:'Vazão alta demais',s:'Vazão alta',p:{limitador:false,qDisp:2.4},
+  x:'Sem o limitador, a vazão sobe para 2,4 L/min. Acima de 2,0 L/min a água atravessa o reator rápido demais para receber a dose de UV de referência (40 mJ/cm²). A válvula fecha e só reabre quando a torneira for fechada.',
+  l:'O medidor de vazão é destacado; a falha fica travada até a torneira fechar.'},
+ {t:'Lâmpada UV-C com falha',s:'Falha UV-C',p:{falhaUV:true},
+  x:'Sem a lâmpada não há desinfecção. Em vez de entregar água só filtrada como se estivesse tratada, o AquaVida bloqueia o fornecimento e avisa no display.',
+  l:'O reator apaga e é destacado; o LCD mostra a falha.'},
+ {t:'Queda de energia',s:'Sem energia',p:{energia:false},
+  x:'A válvula solenoide é normalmente fechada: sem energia, a mola a mantém fechada. É uma falha segura, porque sem controle não passa água.',
+  l:'Tudo desliga e nenhuma gota chega à torneira.'},
+ {t:'Energia volta',s:'Energia volta',p:{},warm:true,
+  x:'Ao religar, a lâmpada UV-C precisa aquecer. Enquanto isso o sistema espera; a válvula só abre quando a desinfecção está garantida.',
+  l:'Acompanhe a contagem no reator e no LCD até a liberação.'},
+ {t:'Hora da manutenção',s:'Manutenção',p:{vol:1800},
+  x:'O contador de volume chegou a 1.800 L, o intervalo previsto para trocar os cartuchos (cerca de 3 meses para 4 pessoas). É um aviso preventivo: a água continua liberada.',
+  l:'O LED amarelo acende, os filtros ficam destacados e o LCD alterna o aviso.'}];
+
+/* ---------- estado ---------- */
+const S={...NOM,vol:640,speed:1,uv:'pronto',uvT:0,trava:false,clock:9*3600+12*60,pulses:0,win:0,f:13,qReal:0,valve:false,hist:[],log:[],key:'',r:null,lcdAlt:0,step:0,rot:0};
+function apply(p,warm){Object.assign(S,NOM,p);S.trava=false;if(warm){S.uv='aquecendo';S.uvT=WARM;}syncInputs();}
+function goStep(i){
+ S.step=Math.max(0,Math.min(STEPS.length-1,i));const st=STEPS[S.step];
+ apply(st.p,st.warm);
+ $('sTitle').textContent=st.t;$('sText').textContent=st.x;$('sLook').textContent=st.l;
+ document.querySelectorAll('.st').forEach((b,k)=>{if(k===S.step){b.setAttribute('aria-current','step');b.scrollIntoView({block:'nearest',inline:'nearest'});}else b.removeAttribute('aria-current');});
+ $('prev').disabled=S.step===0;$('next').disabled=S.step===STEPS.length-1;
+ addLog('i','Cenário: '+st.t);
+}
+function manual(){
+ if(S.step===-1)return;S.step=-1;
+ document.querySelectorAll('.st').forEach(b=>b.removeAttribute('aria-current'));
+ $('sTitle').textContent='Modo manual';$('sText').textContent='Você está controlando as entradas. O painel ao lado mostra o que o Arduino decide a cada instante.';$('sLook').textContent='Use as setas ou os cenários acima para voltar ao roteiro.';
+ $('prev').disabled=false;$('next').disabled=false;
+}
+$('steps').innerHTML=STEPS.map((s,i)=>`<button class="st" role="listitem" data-i="${i}"><i>${i+1}</i>${s.s}</button>`).join('');
+document.querySelectorAll('.st').forEach(b=>b.addEventListener('click',()=>goStep(+b.dataset.i)));
+$('prev').addEventListener('click',()=>goStep(S.step<0?0:S.step-1));
+$('next').addEventListener('click',()=>goStep(S.step<0?0:S.step+1));
+document.addEventListener('keydown',e=>{
+ if(!$('v-simulador').classList.contains('on')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+ if(['ArrowRight','PageDown'].includes(e.key)){e.preventDefault();goStep(S.step<0?0:S.step+1);}
+ if(['ArrowLeft','PageUp'].includes(e.key)){e.preventDefault();goStep(S.step<0?0:S.step-1);}
+});
+
+const ins={iEn:'energia',iReg:'registro',iDem:'demanda',iLim:'limitador',iUv:'falhaUV',iSen:'sensorOff',iNan:'nan'};
+function syncInputs(){
+ for(const k in ins) $(k).checked=S[ins[k]];
+ $('iQ').value=S.qDisp;$('iT').value=S.turb;$('iTds').value=S.tds;
+ $('oQ').textContent=nf(S.qDisp,1)+' L/min';$('oT').textContent=nf(S.turb);$('oTds').textContent=S.tds+' ppm';
+}
+for(const k in ins) $(k).addEventListener('change',e=>{S[ins[k]]=e.target.checked;manual();});
+$('iQ').addEventListener('input',e=>{S.qDisp=+e.target.value;$('oQ').textContent=nf(S.qDisp,1)+' L/min';manual();});
+$('iT').addEventListener('input',e=>{S.turb=+e.target.value;$('oT').textContent=nf(S.turb);manual();});
+$('iTds').addEventListener('input',e=>{S.tds=+e.target.value;$('oTds').textContent=S.tds+' ppm';manual();});
+$('reg').addEventListener('click',()=>{S.registro=!S.registro;syncInputs();manual();});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{S.speed=+b.dataset.s;document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+$('bAdd').addEventListener('click',()=>{S.vol+=300;manual();});
+$('bSwap').addEventListener('click',()=>{S.vol=0;addLog('i','Cartuchos trocados: contador zerado');manual();});
+
+const hms=t=>{t=Math.floor(t)%86400;return [t/3600|0,(t%3600)/60|0,t%60].map(x=>String(x).padStart(2,'0')).join(':');};
+function addLog(c,m){S.log.unshift({t:hms(S.clock),c,m});S.log.length=Math.min(S.log.length,60);
+ $('log').innerHTML=S.log.map(x=>`<li><time>${x.t}</time><span class="${x.c}">${x.m}</span></li>`).join('');}
+
+/* ---------- passo de simulação ---------- */
+const DT=0.25;
+function tick(){
+ const sd=DT*S.speed;
+ if(!S.energia)S.uv='desligado';
+ else if(S.falhaUV)S.uv='falha';
+ else if(S.uv==='desligado'||S.uv==='falha'){S.uv='aquecendo';S.uvT=WARM;}
+ if(S.uv==='aquecendo'){S.uvT-=DT;if(S.uvT<=0)S.uv='pronto';}
+ S.qReal=(S.energia&&S.valve&&S.registro&&S.demanda)?(S.limitador?Math.min(S.qDisp,1.9):S.qDisp):0;
+ S.pulses+=S.qReal*7.5*DT;S.win+=DT;
+ if(S.win>=1-1e-9){S.f=Math.floor(S.pulses+1e-9);S.pulses-=S.f;S.win=0;}
+ if(!S.demanda)S.trava=false;
+ const r=controlar({energia:S.energia,uv:S.uv,sensoresValidos:!S.sensorOff,demanda:S.demanda,
+  turbidez:S.nan?NaN:S.turb,freqHz:S.energia?S.f:NaN,volume:S.vol,travaVazao:S.trava});
+ if(r.falhas.includes('Vazão acima do limite do reator'))S.trava=true;
+ S.valve=r.valvula&&S.energia;S.r=r;
+ S.vol+=S.qReal*sd/60;S.clock+=sd;
+ S.hist.push({q:S.energia&&!S.sensorOff?r.q:NaN,t:S.energia&&!S.sensorOff&&!S.nan?S.turb:NaN,v:S.valve});
+ if(S.hist.length>240)S.hist.shift();
+ const key=r.estado+'|'+r.falhas.join()+'|'+r.bloqueios.join()+'|'+r.alertas.join();
+ if(key!==S.key){
+  if(r.estado==='liberado')addLog('l','Válvula aberta: água liberada');
+  r.falhas.forEach(m=>addLog('f',m+': válvula fechada'));
+  r.bloqueios.forEach(m=>addLog('i','Aguardando: '+m));
+  if(r.alertas.length&&!S.key.includes(r.alertas[0]))addLog('a','Alerta: '+r.alertas[0]);
+  S.key=key;
+ }
+ render();
+}
+
+/* ---------- desenho ---------- */
+const mix=(a,b,t)=>'#'+[0,2,4].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-t)+parseInt(b.substr(i,2),16)*t).toString(16).padStart(2,'0')).join('');
+const pad=s=>(s+' '.repeat(16)).slice(0,16);
+function render(){
+ const r=S.r,on=S.energia,fl=r.falhas.join(' ');
+ /* veredito */
+ const g=r.estado==='liberado',am=r.estado==='aguardando',red=!g&&!am;
+ const vd=$('verd');vd.style.setProperty('--c',g?'var(--ok)':am?'var(--warn)':'var(--bad)');
+ $('vIco').innerHTML=g?BIG.ok:am?BIG.wa:BIG.no;
+ $('vW').textContent=g?'Água liberada':am?'Aguardando':!on?'Sem energia':'Fornecimento bloqueado';
+ $('vS').textContent=g?'Válvula aberta · '+nf(S.qReal,1)+' L/min na torneira'+(r.alertas.length?' · trocar cartuchos':'')
+  :am?(S.uv==='aquecendo'?'UV-C aquecendo, '+Math.ceil(S.uvT)+' s para liberar':'Torneira fechada, sistema pronto')
+  :!on?'Válvula normalmente fechada travou o fluxo':'Motivo: '+r.falhas[0].toLowerCase();
+ /* diagrama */
+ const hx=$('hx'),wc=mix('2f8fff','8b6a3d',Math.min(1,S.turb*1.3));hx.style.setProperty('--water',wc);
+ const flowing=S.qReal>0;hx.style.setProperty('--spd',(1.6/Math.max(.3,S.qReal)).toFixed(2)+'s');
+ $('wUp').classList.toggle('run',flowing);$('wUp').style.opacity=S.registro||flowing?1:.35;
+ ['wDn','wFau','stream'].forEach(id=>{$(id).classList.toggle('run',flowing);$(id).style.opacity=flowing?1:id==='stream'?0:(S.valve?1:0);});
+ $('regLever').style.transform=S.registro?'rotate(0deg)':'rotate(90deg)';
+ document.querySelectorAll('.bowlw').forEach(b=>b.setAttribute('fill',wc));
+ S.rot+=S.qReal*40;$('rotor').setAttribute('transform',`rotate(${S.rot%360} 535 160)`);
+ $('uv').classList.toggle('warm',S.uv==='aquecendo');
+ $('uvGlow').style.opacity=S.uv==='pronto'?1:S.uv==='aquecendo'?.7:0;
+ $('uvLamp').setAttribute('fill',S.uv==='pronto'?'#efeaff':S.uv==='aquecendo'?'#c9b8ff':'#55606c');
+ $('uvTxt').textContent={pronto:'pronto',aquecendo:'aquecendo '+Math.ceil(S.uvT)+' s',falha:'lâmpada com falha',desligado:'desligado'}[S.uv];
+ $('vDot').setAttribute('fill',S.valve?'#36d681':'#ff4b3e');$('vTxt').textContent=S.valve?'aberta':'fechada';
+ const HL={'hl-turb':/Turbidez/.test(fl),'hl-flow':/Vazão/.test(fl),'hl-uv':/UV/.test(fl),'hl-sens':/Sensor|numérica/.test(fl),'hl-ctrl':!on,'hl-filt':r.alertas.length>0};
+ for(const k in HL)$(k).classList.toggle('on',HL[k]);
+ const y=am||r.alertas.length>0;
+ $('m1').setAttribute('fill',g?'#36d681':'#2a4a35');$('m2').setAttribute('fill',y&&on?'#ffc23d':'#4a4f2a');$('m3').setAttribute('fill',red&&on?'#ff4b3e':'#4a2a2a');
+ S.lcdAlt+=DT;const alt=Math.floor(S.lcdAlt/2.5)%2;let l1='',l2='';
+ if(!on){l1=l2='';}
+ else if(g){l1='LIBERADO '+r.q.toFixed(2)+'L/M';l2=r.alertas.length&&alt?'TROCAR CARTUCHO!':alt?'VOL '+Math.floor(S.vol)+'L UV OK':'TB '+S.turb.toFixed(2)+' TDS '+S.tds;}
+ else if(am){l1='AGUARDANDO';l2=S.uv==='aquecendo'?'UV AQUECENDO '+Math.ceil(S.uvT)+'s':'TORNEIRA FECHADA';}
+ else{const m=r.falhas[0];l1='FALHA: '+(m.startsWith('Turb')?'TURBIDEZ':m.includes('Vaz')?'VAZAO':m.includes('UV')?'LAMPADA UV':m.includes('num')?'LEITURA':'SENSOR');l2=r.alertas.length&&alt?'TROCAR CARTUCHO!':'VALVULA FECHADA';}
+ $('lcdBg').setAttribute('fill',on?'#9fd23f':'#3d5528');$('lcd1').textContent=pad(l1);$('lcd2').textContent=pad(l2);
+ /* condições */
+ const ro=!on||S.sensorOff,sOk=on&&!S.sensorOff&&!S.nan;
+ const C=[
+  ['Energia',on?'ok':'no',on?'Ligada':'Desligada','fonte 12 V / 5 V'],
+  ['UV-C',!on?'na':S.uv==='pronto'?'ok':S.uv==='aquecendo'?'wa':'no',{pronto:'Pronta',aquecendo:'Aquecendo',falha:'Falha',desligado:'—'}[S.uv],'desinfecção'],
+  ['Sensores',!on?'na':sOk?'ok':'no',!on?'—':sOk?'Válidos':S.sensorOff?'Desconectado':'Leitura NaN','diagnóstico OK'],
+  ['Turbidez',!sOk?'na':S.turb<=LIM_T+1e-9?'ok':'no',sOk?nf(S.turb):'—','limite 0,30'],
+  ['Vazão',!sOk?'na':(r.q<=LIM_Q+1e-9&&!S.trava)?'ok':'no',sOk?nf(r.q,1)+' L/min':'—','limite 2,0 L/min'],
+  ['Torneira',!on?'na':S.demanda?'ok':'wa',S.demanda?'Aberta':'Fechada','pedido de água'],
+  ['Cartuchos',S.vol>=ALERTA?'wa':'ok',nf(S.vol,0)+' L','troca aos 1.800 L',Math.min(100,S.vol/ALERTA*100)]];
+ $('chips').innerHTML=C.map(c=>`<div class="chip ${c[1]}"><span class="ic">${ICO[c[1]]}</span><small>${c[0]}</small><b>${c[2]}</b><em>${c[3]}</em>${c[4]!==undefined?`<span class="mini"><i style="width:${c[4]}%;background:${S.vol>=ALERTA?'#e9a000':'var(--blue)'}"></i></span>`:''}</div>`).join('');
+ /* detalhes */
+ if($('drTech').open){
+  $('rd').innerHTML=[['Frequência do sensor de vazão',ro?'—':S.f+' Hz'],['Vazão medida (f / 7,5, ±0,13)',ro?'—':nf(r.q)+' L/min'],['Vazão real na linha',nf(S.qReal)+' L/min'],
+   ['Índice de turbidez',ro||S.nan?'—':nf(S.turb)],['TDS',ro?'—':S.tds+' ppm'],['Relógio da simulação',hms(S.clock)]].map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
+  drawChart();
+ }
+}
+
+/* ---------- gráfico ---------- */
+const ch=$('chart');
+function drawChart(){
+ const W=ch.clientWidth,H=ch.clientHeight;if(!W||!H)return;
+ const pl=4,pr=4,n=240,x=i=>pl+(W-pl-pr)*i/(n-1),h=S.hist,off=n-h.length;
+ const avail=H-22-30-32-16-26;
+ const st=[{k:'q',lab:'Vazão medida (L/min)',max:3,lim:LIM_Q,limL:'limite 2,0',y0:22,hh:avail*.55,c:'var(--blue)'},
+  {k:'t',lab:'Turbidez (índice)',max:1,lim:LIM_T,limL:'limite 0,30',y0:0,hh:avail*.45,c:'#a0743a'}];
+ st[1].y0=st[0].y0+st[0].hh+30;
+ let s='';
+ for(const a of st){
+  const Y=v=>a.y0+a.hh-(Math.min(v,a.max)/a.max)*a.hh;
+  s+=`<text x="${pl}" y="${a.y0-6}" style="fill:var(--ink);font-weight:600">${a.lab}</text>`;
+  s+=`<line x1="${pl}" x2="${W-pr}" y1="${a.y0+a.hh}" y2="${a.y0+a.hh}" stroke="var(--line)"/>`;
+  s+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(a.lim)}" y2="${Y(a.lim)}" stroke="var(--bad)" stroke-dasharray="5 4"/>`;
+  s+=`<text x="${W-pr}" y="${Y(a.lim)-5}" text-anchor="end" style="fill:var(--bad)">${a.limL}</text>`;
+  let d='',pen=false;
+  h.forEach((p,i)=>{const v=p[a.k];if(Number.isFinite(v)){d+=(pen?'L':'M')+x(i+off).toFixed(1)+' '+Y(v).toFixed(1);pen=true;}else pen=false;});
+  s+=`<path d="${d}" fill="none" stroke="${a.c}" stroke-width="2.5" stroke-linejoin="round"/>`;
+ }
+ const vy=st[1].y0+st[1].hh+32;
+ s+=`<text x="${pl}" y="${vy-6}" style="fill:var(--ink);font-weight:600">Válvula (verde = aberta)</text>`;
+ h.forEach((p,i)=>{s+=`<rect x="${x(i+off).toFixed(1)}" y="${vy}" width="${((W-pl-pr)/(n-1)+.6).toFixed(1)}" height="16" fill="${p.v?'#2fbf6d':'#e0574c'}"/>`;});
+ s+=`<text x="${pl}" y="${vy+36}">−60 s</text><text x="${W-pr}" y="${vy+36}" text-anchor="end">agora</text>`;
+ ch.innerHTML=s;
+}
+const roC=new ResizeObserver(drawChart);roC.observe(ch);
+$('drTech').addEventListener('toggle',()=>render());
+
+/* ---------- testes ---------- */
+const BASE={energia:true,uv:'pronto',sensoresValidos:true,demanda:true,turbidez:0.12,freqHz:13.5,volume:600,travaVazao:false};
+const TESTS=[
+ ['Nominal','todas as entradas dentro do limite',{},true,'',0],
+ ['Partida sem fluxo','torneira acionada, vazão ainda 0',{freqHz:0},true,'',0],
+ ['Turbidez no limite','índice 0,30',{turbidez:0.30},true,'',0],
+ ['Sem demanda','torneira fechada',{demanda:false,freqHz:0},false,'',-1],
+ ['Aquecimento UV-C','lâmpada ainda aquecendo',{uv:'aquecendo'},false,'',5],
+ ['Falha UV-C','lâmpada com defeito',{uv:'falha'},false,'',3],
+ ['Falta de energia','alimentação cortada',{energia:false},false,'',4],
+ ['Turbidez elevada','índice 0,45',{turbidez:0.45},false,'',1],
+ ['Vazão acima do limite','2,4 L/min (18 Hz)',{freqHz:18},false,'',2],
+ ['Sensor inválido','sinal de diagnóstico falso',{sensoresValidos:false},false,'',-2],
+ ['Leitura não numérica','turbidez = NaN',{turbidez:NaN},false,'',-3],
+ ['Manutenção','volume acumulado 1.800 L',{volume:1800},true,'alerta',6]];
+const MAN={'-1':{demanda:false},'-2':{sensorOff:true},'-3':{nan:true}};
+function runTests(){
+ let pass=0;
+ $('tBody').innerHTML=TESTS.map((t,i)=>{
+  const r=controlar({...BASE,...t[2]});
+  const ok=r.valvula===t[3]&&(t[4]?r.alertas.length>0:true);pass+=ok;
+  const exp=`<span class="tag ${t[3]?'g':'r'}">${t[3]?'Liberar':'Bloquear'}${t[4]?' + alerta':''}</span>`;
+  const why=r.falhas[0]||r.bloqueios[0]||r.alertas[0]||'condições atendidas';
+  return `<tr><td>${i+1}</td><td><b>${t[0]}</b><small>${t[1]}</small></td><td>${exp}</td><td>${r.valvula?'Liberou':'Bloqueou'}<small>${why}</small></td><td class="${ok?'pass':'fail'}">${ok?'Passou':'Falhou'}</td><td><button data-t="${i}">Ver</button></td></tr>`;
+ }).join('');
+ $('tScore').textContent=pass+'/'+TESTS.length;
+ $('tBody').querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>{
+  const k=TESTS[+b.dataset.t][5];location.hash='simulador';
+  if(k>=0)goStep(k);else{apply(MAN[k]);manual();}
+ }));
+}
+$('tRun').addEventListener('click',runTests);
+
+/* ---------- dimensionamento ---------- */
+const DEF={dN:4,dC:5,dQ:2,dP:100,dX:30,dI:1800,dT:0.8888,dK:5.5};
+function dim(){
+ const g=k=>Math.max(0,parseFloat($(k).value)||0);
+ const N=g('dN'),Cc=g('dC'),q=Math.max(.1,g('dQ')),P=g('dP'),X=g('dX'),I=Math.max(1,g('dI')),tar=g('dT'),cam=g('dK');
+ const D=.012,L=2,rho=998,mu=.001,f=.04,K=8,psi=6.894757;
+ const Q=q/60000,A=Math.PI*D*D/4,v=Q/A,Re=rho*v*D/mu,tubo=(f*L/D+K)*rho*v*v/2/1000;
+ const carc=2*q/19*psi,p5=.2*q/18.9*psi,epm=.4*q/3.8*psi,filt=2*carc+p5+epm,hid=filt+tubo;
+ const need=hid+20+5+X,marg=P-need;
+ const Vd=N*Cc,tmin=Vd/q,Vm=Vd*30,hOpen=Vm/q/60;
+ const P5=156*5/1000,P12e=P5/.85,I12=P12e/12+.32,P12=I12*12,wallE=P12e/.85,valW=3.84/.85;
+ const E=(13*720+wallE*720+valW*hOpen)/1000,Ec=(13*720+wallE*720+valW*720)/1000;
+ const meses=I/Math.max(Vm,1e-9),inv=455.28*cam+400,cE=E*tar,cC=16.98*cam/meses,cL=550/12,tot=cE+cC+cL;
+ const reg=Re<2300?'laminar':Re<4000?'transição':'turbulento';
+ $('kp').innerHTML=[[nf(Vd,0)+' L/dia',nf(tmin,0)+' min de uso por dia'],[nf(marg)+' kPa','sobra de pressão',marg>=0?'var(--ok)':'var(--bad)'],[brl(inv),'investimento inicial'],
+  [brl(tot),'custo mensal'],[brl(tot/Math.max(Vm,1e-9)),'por litro tratado'],[nf(meses,1)+' meses','entre trocas de cartucho']]
+  .map(k=>`<div><b style="${k[2]?'color:'+k[2]:''}">${k[0]}</b><span>${k[1]}</span></div>`).join('');
+ const seg=[['Filtros + tubo',hid,'#0b56c4'],['Válvula',20,'#c8952f'],['Desnível',5,'#7a8ea2'],['Outras perdas',X,'#6a3dff']];
+ const t2=Math.max(P,need);
+ $('pTitle').textContent=marg>=0?'Os '+nf(P,0)+' kPa da rede cobrem todas as perdas':'Faltam '+nf(-marg)+' kPa de pressão na entrada';
+ $('pBar').innerHTML=seg.map(s=>`<i style="width:${s[1]/t2*100}%;background:${s[2]}" title="${s[0]}"></i>`).join('')+(marg>0?`<i style="width:${marg/t2*100}%;background:#2fbf6d"></i>`:'');
+ $('pLeg').innerHTML=[...seg,['Sobra',Math.max(0,marg),'#2fbf6d']].map(s=>`<span><i style="background:${s[2]}"></i>${s[0]} ${nf(s[1],1)} kPa</span>`).join('');
+ $('hCalc').innerHTML=[`A = πD²/4 = ${nf(A*1e4,3)} cm²; v = Q/A = ${nf(v,3)} m/s`,`Re = ρvD/μ ≈ ${nf(Re,0)} (${reg})`,
+  `Tubo (Darcy-Weisbach, f = 0,04, K = 8): ${nf(tubo)} kPa`,`Filtros limpos: 2 carcaças ${nf(2*carc)} + P5 ${nf(p5)} + EPM-10 ${nf(epm)} = ${nf(filt)} kPa`,
+  `Necessário: ${nf(hid)} + 20 + 5 + ${nf(X,0)} = ${nf(need)} kPa (${nf(need/100)} bar)`]
+  .concat(q>LIM_Q+1e-9?['<b style="color:var(--bad)">Acima de 2,0 L/min: excede o teto do VT1 para 40 mJ/cm².</b>']:[]).map(x=>`<li>${x}</li>`).join('');
+ $('eCalc').innerHTML=[`Eletrônica em 5 V: 156 mA (${nf(P5)} W)`,`Total em 12 V com a válvula: ${nf(I12,3)} A (${nf(P12)} W), bem abaixo dos 2 A da fonte`,
+  `Energia sob demanda: ${nf(E)} kWh/mês (UV 13 W ligado sempre + válvula ${nf(hOpen,1)} h)`,`Com a válvula sempre energizada: ${nf(Ec)} kWh/mês`].map(x=>`<li>${x}</li>`).join('');
+ $('cTab').innerHTML=[['Equipamentos (US$ 455,28)',brl(455.28*cam)],['Componentes auxiliares',brl(400)],['Investimento inicial',brl(inv)],
+  ['Energia',brl(cE)],['Cartuchos',brl(cC)],['Lâmpada UV (anual)',brl(cL)],['Custo mensal',brl(tot)]]
+  .map((x,i)=>`<tr${i===2||i===6?' style="font-weight:700"':''}><td>${x[0]}</td><td>${x[1]}</td></tr>`).join('');
+}
+Object.keys(DEF).forEach(k=>$(k).addEventListener('input',dim));
+$('dReset').addEventListener('click',()=>{for(const k in DEF)$(k).value=DEF[k];dim();});
+
+/* ---------- navegação ---------- */
+function route(){const v=(location.hash||'#simulador').slice(1);const ok=['simulador','testes','dimensionamento'].includes(v)?v:'simulador';
+ document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+ok));
+ document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.v===ok)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});}
+window.addEventListener('hashchange',route);
+
+syncInputs();runTests();dim();route();goStep(0);
+tick();setInterval(tick,DT*1000);
+}
+</script>
+</body>
+</html>
